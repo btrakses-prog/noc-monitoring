@@ -1,0 +1,43 @@
+<?php
+require dirname(__DIR__).'/app/bootstrap.php'; require_login();
+$msg=''; $err='';
+$editId=(int)($_GET['edit']??0);
+$editRouter=null;
+$acsRows=$pdo->query('SELECT id,name FROM genieacs_servers WHERE is_active=1 ORDER BY name')->fetchAll();
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ verify_csrf(); $action=$_POST['action']??'';
+ if($action==='set_acs'){
+  $acsId=(int)($_POST['acs_server_id']??0);$pdo->prepare('UPDATE routers SET acs_server_id=? WHERE id=?')->execute([$acsId?:null,(int)$_POST['id']]);$msg='Relasi router ke GenieACS diperbarui.';
+ } elseif($action==='delete'){
+  $pdo->prepare('DELETE FROM routers WHERE id=?')->execute([(int)$_POST['id']]); $msg='Router dihapus.';
+ } else {
+  $count=(int)$pdo->query('SELECT COUNT(*) FROM routers')->fetchColumn(); $id=(int)($_POST['id']??0);
+  $name=trim($_POST['name']??''); $host=trim($_POST['host']??'');
+  $username=trim($_POST['username']??''); $password=(string)($_POST['password']??'');
+  $connection=in_array($_POST['connection_type']??'', ['public','vpn'], true) ? $_POST['connection_type'] : 'vpn';
+  $timeout=max(2,min(30,(int)($_POST['timeout_seconds']??5)));
+  if(!$id && $count>=20) $err='Batas maksimal 20 router telah tercapai.';
+  elseif($name===''||$host===''||$username===''||(!$id && $password==='')) $err='Nama, host, username, dan password wajib diisi.';
+  else {
+   if($id){
+    if($password!==''){
+     $q='UPDATE routers SET name=?,host=?,connection_type=?,api_port=8728,timeout_seconds=?,username=?,password_enc=?,location=? WHERE id=?';
+     $v=[$name,$host,$connection,$timeout,$username,encrypt_secret($password),trim($_POST['location']??''),$id];
+    } else {
+     $q='UPDATE routers SET name=?,host=?,connection_type=?,api_port=8728,timeout_seconds=?,username=?,location=? WHERE id=?';
+     $v=[$name,$host,$connection,$timeout,$username,trim($_POST['location']??''),$id];
+    }
+   } else {
+    $q='INSERT INTO routers(name,host,connection_type,api_port,timeout_seconds,username,password_enc,location) VALUES(?,?,?,8728,?,?,?,?)';
+    $v=[$name,$host,$connection,$timeout,$username,encrypt_secret($password),trim($_POST['location']??'')];
+   }
+   try{$pdo->prepare($q)->execute($v);$msg='Data router disimpan. API biasa TCP 8728 digunakan.';}catch(Throwable $e){$err='Gagal menyimpan: '.e($e->getMessage());}
+  }
+ }
+}
+$rows=$pdo->query('SELECT * FROM routers ORDER BY name')->fetchAll();
+if($editId){$q=$pdo->prepare('SELECT * FROM routers WHERE id=?');$q->execute([$editId]);$editRouter=$q->fetch();if(!$editRouter){$editId=0;$err='Data router yang akan diedit tidak ditemukan.';}}
+?><!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Router · MikroTik NOC</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"><link href="assets/app.css" rel="stylesheet"></head><body><div class="app-shell"><?php require __DIR__.'/includes/sidebar.php'; ?><main class="main"><header class="topbar"><button class="btn btn-light d-lg-none" id="menuBtn"><i class="bi bi-list"></i></button><div><div class="fw-semibold">Router MikroTik</div><small class="text-secondary">MikroTik NOC · Network operations</small></div><div class="ms-auto d-flex align-items-center gap-2"><button class="btn btn-sm btn-outline-secondary" id="themeBtn" title="Ganti tema"><i class="bi bi-moon-stars"></i></button><div class="dropdown"><button class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown"><?=e($_SESSION['user_name'])?></button><ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="settings.php">Pengaturan</a></li><li><a class="dropdown-item" href="logout.php">Keluar</a></li></ul></div></div></header><div class="content"><div class="d-flex justify-content-between my-3"><h3>Router MikroTik</h3><span class="text-secondary"><?=count($rows)?> / 20 router</span></div><?php if($msg):?><div class="alert alert-success"><?=e($msg)?></div><?php endif?><?php if($err):?><div class="alert alert-danger"><?=$err?></div><?php endif?>
+<div class="panel p-3 mb-4"><h6><?= $editRouter ? 'Edit Router: '.e($editRouter['name']) : 'Tambah Router' ?></h6><form method="post" class="row g-3"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?=$editRouter?(int)$editRouter['id']:0?>"><div class="col-md-4"><label class="form-label">Nama Router</label><input class="form-control" name="name" required value="<?=e($editRouter['name']??'')?>"></div><div class="col-md-4"><label class="form-label">Alamat IP / Host</label><input class="form-control" name="host" required placeholder="IP Public atau IP VPN" value="<?=e($editRouter['host']??'')?>"></div><div class="col-md-4"><label class="form-label">Lokasi</label><input class="form-control" name="location" value="<?=e($editRouter['location']??'')?>"></div><div class="col-md-4"><label class="form-label">Jalur Koneksi</label><select class="form-select" name="connection_type"><option value="public" <?=($editRouter['connection_type']??'vpn')==='public'?'selected':''?>>IP Public</option><option value="vpn" <?=($editRouter['connection_type']??'vpn')==='vpn'?'selected':''?>>VPN / IP Privat</option></select></div><div class="col-md-4"><label class="form-label">Port API</label><input class="form-control" value="8728" readonly><input type="hidden" name="api_port" value="8728"><div class="form-text">API biasa (TCP 8728), bukan API-SSL.</div></div><div class="col-md-4"><label class="form-label">Timeout (detik)</label><input class="form-control" type="number" name="timeout_seconds" min="2" max="30" value="<?=e($editRouter['timeout_seconds']??5)?>"></div><div class="col-md-6"><label class="form-label">Username API</label><input class="form-control" name="username" required value="<?=e($editRouter['username']??'')?>"></div><div class="col-md-6"><label class="form-label">Password API</label><input class="form-control" type="password" name="password" autocomplete="new-password" placeholder="Wajib saat tambah; kosong saat edit = tidak diubah"></div><div class="col-12"><button class="btn btn-primary"><?=$editRouter?'Perbarui Router':'Simpan Router'?></button><?php if($editRouter):?><a class="btn btn-outline-secondary" href="routers.php">Batal Edit</a><?php endif?></div></form></div>
+<div class="panel p-3"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Nama</th><th>Host</th><th>Jalur</th><th>API</th><th>Lokasi</th><th>GenieACS</th><th>Status</th><th></th></tr></thead><tbody><?php foreach($rows as $r):?><tr><td><?=e($r['name'])?></td><td><?=e($r['host'])?></td><td><span class="badge text-bg-<?=($r['connection_type']??'vpn')==='public'?'primary':'info'?>"><?=($r['connection_type']??'vpn')==='public'?'IP Public':'VPN'?></span></td><td><?=e($r['username'])?> : 8728/TCP</td><td><?=e($r['location'])?></td><td><form method="post" class="d-flex gap-1"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="set_acs"><input type="hidden" name="id" value="<?=$r['id']?>"><select name="acs_server_id" class="form-select form-select-sm" style="min-width:130px"><option value="0">Belum dipilih</option><?php foreach($acsRows as $acs):?><option value="<?=$acs['id']?>" <?=$r['acs_server_id']==$acs['id']?'selected':''?>><?=e($acs['name'])?></option><?php endforeach?></select><button class="btn btn-sm btn-outline-primary">Simpan</button></form></td><td><?=e($r['status'])?></td><td class="text-nowrap"><a class="btn btn-sm btn-outline-primary me-1" href="routers.php?edit=<?=$r['id']?>"><i class="bi bi-pencil-square"></i> Edit</a><form class="d-inline" method="post" onsubmit="return confirm('Hapus router ini?')"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?=$r['id']?>"><button class="btn btn-sm btn-outline-danger">Hapus</button></form></td></tr><?php endforeach?></tbody></table></div></div>
+<div class="alert alert-warning mt-3"><strong>Keamanan API:</strong> batasi service API MikroTik agar hanya menerima koneksi dari IP server NOC atau subnet VPN. Jangan expose TCP 8728 ke semua alamat internet. Gunakan VPN untuk router yang tidak memiliki IP Public langsung.</div></div></main></div><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script><script src="assets/app.js"></script></body></html>

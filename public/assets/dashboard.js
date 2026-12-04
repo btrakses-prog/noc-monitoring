@@ -61,6 +61,7 @@
      const acsReached=Number(coverage.acs_reached)||0;
      const customerWarnings=[];
      if(!pppComplete)customerWarnings.push('PPPoE terbaca dari '+(coverage.pppoe_complete||0)+'/'+(coverage.routers_total||0)+' router');
+     if((data.warnings||[]).some(w=>String(w).includes('memakai cache lama')))customerWarnings.push('Sebagian data memakai cache terakhir');
      if(!hotspotComplete)customerWarnings.push('Hotspot terbaca dari '+(coverage.hotspot_complete||0)+'/'+(coverage.routers_total||0)+' router');
      if(acsTotal===0)customerWarnings.push('Belum ada server GenieACS yang dihubungkan ke router');
      else if(acsReached<acsTotal)customerWarnings.push('GenieACS tersambung '+acsReached+'/'+acsTotal);
@@ -86,11 +87,14 @@
        ?'Interface: '+configured+' tersimpan'+(fallback?' · '+fallback+' memakai sampel terakhir':'')+' · berhasil dibaca: '+reached
        :'Belum ada pilihan atau sampel. Atur interface pada Traffic Monitor.');
      const trafficWarnings=(traffic.results||[]).filter(item=>!item.ok);
+     const trafficStale=(traffic.results||[]).filter(item=>item.ok&&item.stale);
      if(trafficStatus){
        if(selected===0){
          trafficStatus.textContent='Belum diatur';trafficStatus.className='status-pill';
-       }else if(reached===selected){
+       }else if(reached===selected&&trafficStale.length===0){
          trafficStatus.textContent=reached+' router Live';trafficStatus.className='status-pill online';
+       }else if(reached>0&&trafficStale.length>0){
+         trafficStatus.textContent=reached+'/'+selected+' cache';trafficStatus.className='status-pill';
        }else{
          trafficStatus.textContent=reached+'/'+selected+' berhasil';trafficStatus.className='status-pill offline';
        }
@@ -100,6 +104,8 @@
        setText('dashboardTrafficUpdated','Belum ada interface tersimpan atau sampel sebelumnya. Buka Traffic Monitor, pilih interface pada setiap router, lalu klik Simpan atau Uji Traffic.');
      }else if(trafficNote.length){
        setText('dashboardTrafficUpdated','Tidak semua router berhasil dibaca: '+trafficNote.slice(0,2).join(' · '));
+     }else if(trafficStale.length){
+       setText('dashboardTrafficUpdated','Traffic memakai sampel terakhir; pembaruan router tertunda.');
      }else{
        setText('dashboardTrafficUpdated','Traffic gabungan diperbarui '+(data.sampled_at||new Date().toLocaleTimeString('id-ID')));
      }

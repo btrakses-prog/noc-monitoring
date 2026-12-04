@@ -1,6 +1,5 @@
 <?php
-require dirname(__DIR__,2).'/app/bootstrap.php';
-require_login();
+require dirname(__DIR__,2).'/app/api_bootstrap.php';
 require BASE_PATH.'/app/RouterOsApi.php';
 require BASE_PATH.'/app/AlarmService.php';
 header('Content-Type: application/json; charset=utf-8');

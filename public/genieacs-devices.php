@@ -37,14 +37,16 @@ if(!$server){http_response_code(404);exit('Server GenieACS tidak ditemukan.');}
 <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Total Perangkat</div><div class="stat-value" id="genieTotal">—</div></div></div>
 <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Inform ≤ 15 menit</div><div class="stat-value" id="genieOnline">—</div></div></div>
 <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Tidak aktif</div><div class="stat-value" id="genieInactive">—</div></div></div>
-<div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Ada RX Power</div><div class="stat-value" id="genieRxCount">—</div></div></div>
+<div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-label">Ada RX Power (halaman)</div><div class="stat-value" id="genieRxCount">—</div></div></div>
 </div>
+<small class="text-secondary d-block mb-3" id="genieSummaryInfo">Menghitung statistik global secara terpisah...</small>
 <div class="panel">
 <div class="panel-head flex-wrap gap-2">
 <div><h6 class="mb-1">Daftar ONT / CPE</h6><small class="text-secondary">SN, model, PPP username, RX Power, dan waktu Inform dari GenieACS.</small></div>
 <div class="d-flex flex-wrap gap-2">
 <select class="form-select form-select-sm" id="genieStatusFilter" style="min-width:135px"><option value="">Semua status</option><option value="Online">Online</option><option value="Tidak aktif">Tidak aktif</option></select>
 <input class="form-control form-control-sm" id="genieSearch" placeholder="Cari SN, PPP username, model..." style="max-width:250px">
+<select class="form-select form-select-sm" id="geniePageSize" aria-label="Jumlah perangkat per halaman" style="max-width:115px"><option value="20" selected>20 / halaman</option><option value="50">50 / halaman</option><option value="100">100 / halaman</option></select>
 </div>
 </div>
 <div class="table-responsive">
@@ -53,10 +55,15 @@ if(!$server){http_response_code(404);exit('Server GenieACS tidak ditemukan.');}
 <tbody id="genieDeviceRows"><tr><td colspan="7" class="text-center py-5 text-secondary"><span class="spinner-border spinner-border-sm me-2"></span>Mengambil daftar perangkat...</td></tr></tbody>
 </table>
 </div>
-<div class="panel-foot px-3 py-2 d-flex justify-content-between flex-wrap gap-2">
+<div class="panel-foot px-3 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
 <small class="text-secondary" id="genieDeviceInfo">Menyiapkan daftar perangkat...</small>
-<small class="text-secondary">Cache NBI 30 detik</small>
+<div class="d-flex align-items-center gap-2">
+<button type="button" class="btn btn-sm btn-outline-secondary" id="geniePrevPage" disabled><i class="bi bi-chevron-left"></i> Sebelumnya</button>
+<small class="text-secondary text-nowrap" id="geniePageStatus">Halaman 1</small>
+<button type="button" class="btn btn-sm btn-outline-primary" id="genieNextPage" disabled>Berikutnya <i class="bi bi-chevron-right"></i></button>
 </div>
+</div>
+<div class="px-3 pb-2"><small class="text-secondary">Cache GenieACS dibagi per kelompok kecil: 40 ONT untuk tampilan 20/halaman, atau 100 ONT untuk tampilan 50/100. Halaman yang berdekatan memakai kelompok cache yang sama.</small></div>
 </div>
 </div>
 </main>
@@ -64,5 +71,5 @@ if(!$server){http_response_code(404);exit('Server GenieACS tidak ditemukan.');}
 <script>window.NOC_GENIEACS_SERVER_ID=<?=$serverId?>;</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="assets/app.js"></script>
-<script src="assets/genieacs-devices.js?v=1.2.0"></script>
+<script src="assets/genieacs-devices.js?v=1.2.15"></script>
 </body></html>

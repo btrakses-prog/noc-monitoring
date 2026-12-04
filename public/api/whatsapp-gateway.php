@@ -1,12 +1,11 @@
 <?php
-require dirname(__DIR__,2).'/app/bootstrap.php';
-require_login();
+require dirname(__DIR__,2).'/app/api_bootstrap.php';
 require BASE_PATH.'/app/TicketService.php';
 require_once BASE_PATH.'/app/WhatsAppGatewayClient.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-function wa_api_json(array $payload, int $status=200): never {
+function wa_api_json(array $payload, int $status=200): void {
     http_response_code($status);
     echo json_encode($payload, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
     exit;

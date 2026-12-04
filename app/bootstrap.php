@@ -31,6 +31,19 @@ function url(string $path=''): string {
 function require_login(): void {
     if (empty($_SESSION['user_id'])) { header('Location: ' . url('login.php')); exit; }
 }
+
+function require_api_login(): void {
+    if (empty($_SESSION['user_id'])) {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        if (!headers_sent()) header('Content-Type: application/json; charset=utf-8');
+        http_response_code(401);
+        echo json_encode(['ok'=>false, 'error'=>'Sesi login telah berakhir. Silakan login kembali.'], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+    // Critical: PHP file sessions are locked until closed. Release immediately
+    // so dashboard, PPPoE and traffic polling do not serialize each other.
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+}
 function csrf_token(): string {
     if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
     return $_SESSION['csrf'];

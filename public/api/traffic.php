@@ -1,11 +1,10 @@
 <?php
-require dirname(__DIR__,2).'/app/bootstrap.php';
-require_login();
+require dirname(__DIR__,2).'/app/api_bootstrap.php';
 require BASE_PATH.'/app/RouterOsApi.php';
 require BASE_PATH.'/app/AlarmService.php';
 header('Content-Type: application/json; charset=utf-8');
 
-function traffic_json(array $data, int $status = 200): never {
+function traffic_json(array $data, int $status = 200): void {
     http_response_code($status);
     echo json_encode($data, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
     exit;
@@ -20,34 +19,9 @@ function traffic_rate_to_bps($value): int {
     }
     throw new RuntimeException('Format nilai traffic RouterOS tidak dikenali: '.$value);
 }
-function traffic_ensure_tables(PDO $pdo): void {
-    $pdo->exec("CREATE TABLE IF NOT EXISTS traffic_monitor_preferences (
-        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        user_id BIGINT UNSIGNED NOT NULL,
-        router_id BIGINT UNSIGNED NOT NULL,
-        interface_name VARCHAR(190) NOT NULL DEFAULT '',
-        is_enabled TINYINT(1) NOT NULL DEFAULT 0,
-        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        UNIQUE KEY uq_user_router (user_id, router_id),
-        KEY idx_router (router_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS traffic_samples (
-        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        router_id BIGINT UNSIGNED NOT NULL,
-        interface_name VARCHAR(120) NOT NULL,
-        rx_bps BIGINT UNSIGNED NOT NULL DEFAULT 0,
-        tx_bps BIGINT UNSIGNED NOT NULL DEFAULT 0,
-        sampled_at DATETIME NOT NULL,
-        INDEX idx_traffic_router_interface_time (router_id, interface_name, sampled_at)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-}
 
 try {
     $mode = (string)($_GET['mode'] ?? 'sample');
-    if (in_array($mode, ['preferences','save_preference','aggregate'], true)) {
-        traffic_ensure_tables($pdo);
-    }
-
     if ($mode === 'preferences') {
         $q = $pdo->prepare('SELECT router_id,interface_name,is_enabled FROM traffic_monitor_preferences WHERE user_id=?');
         $q->execute([(int)$_SESSION['user_id']]);
